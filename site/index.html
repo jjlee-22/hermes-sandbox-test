@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Longest Night · Bellevue, WA</title>
+<style>
+  :root {
+    --bg: #070d1f;
+    --bg2: #0d1630;
+    --panel: #111c3a;
+    --line: #233160;
+    --text: #e2e8f6;
+    --muted: #8d9abd;
+    --night: #1a2650;
+    --day: #3a4f8a;
+    --amber: #f4b350;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: radial-gradient(ellipse at top, var(--bg2), var(--bg) 70%) fixed;
+    color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 4vw, 2rem) 4rem; }
+  h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: .01em; }
+  h1 { font-size: clamp(2.2rem, 7vw, 3.6rem); line-height: 1.05; margin: 0 0 .4rem; }
+  h2 { font-size: 1.35rem; margin: 0 0 .75rem; }
+  .eyebrow { color: var(--muted); text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; margin: 0 0 .75rem; }
+  .lede { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.15rem, 3vw, 1.45rem); margin: 0 0 .5rem; }
+  .lede strong, .accent { color: var(--amber); font-weight: 600; }
+  .sub { color: var(--muted); margin: 0; }
+  section { background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); border-radius: 14px; padding: clamp(1rem, 3vw, 1.5rem); margin-top: 1.5rem; }
+  header { padding-bottom: .5rem; }
+
+  /* 24-hour bar */
+  .daybar { position: relative; height: 44px; border-radius: 8px; background: var(--night); overflow: visible; margin: 1.6rem 0 .4rem; }
+  .daybar .span { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 35%, var(--day)), color-mix(in srgb, var(--amber) 70%, var(--day)) 50%, color-mix(in srgb, var(--amber) 35%, var(--day))); }
+  .daybar .now { position: absolute; top: -8px; bottom: -8px; width: 2px; background: var(--text); transform: translateX(-1px); transition: left .6s ease; }
+  .daybar .now::before { content: "now"; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: .72rem; color: var(--text); padding-bottom: 2px; }
+  .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .times { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin-top: .9rem; font-variant-numeric: tabular-nums; }
+  .times div span { display: block; color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; }
+  .times div b { font-size: 1.2rem; font-weight: 600; }
+
+  /* chart */
+  .chart-wrap { position: relative; }
+  svg.chart { width: 100%; height: auto; display: block; touch-action: none; }
+  svg.chart:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 4px; }
+  .grid line { stroke: var(--line); stroke-width: 1; }
+  .grid text, .months text { fill: var(--muted); font-size: 11px; font-family: system-ui, sans-serif; }
+  .area { fill: color-mix(in srgb, var(--day) 55%, transparent); }
+  .curve { fill: none; stroke: #8fa3d8; stroke-width: 1.5; }
+  .today-line { stroke: var(--amber); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  .today-dot { fill: var(--amber); }
+  .hover-line { stroke: var(--text); stroke-width: 1; opacity: .7; }
+  .hover-dot { fill: var(--text); }
+  .readout { min-height: 1.6em; margin-top: .5rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .readout b { color: var(--text); font-weight: 600; }
+
+  /* gains */
+  ul.gains { list-style: none; margin: 0; padding: 0; }
+  ul.gains li { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  ul.gains li:first-child { border-top: 0; }
+  ul.gains .when { color: var(--muted); }
+  ul.gains .when b { color: var(--text); font-weight: 500; }
+  ul.gains .gain { color: var(--amber); font-weight: 600; white-space: nowrap; }
+  footer { color: var(--muted); font-size: .8rem; margin-top: 2rem; text-align: center; }
+
+  @media (max-width: 520px) {
+    .grid text, .months text { font-size: 14px; }
+    ul.gains li { flex-direction: column; gap: .1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Bellevue, Washington · 47.61° N, 122.20° W</p>
+    <h1>The Longest Night</h1>
+    <p class="lede" id="headline">Counting the hours of light…</p>
+    <p class="sub" id="subline"></p>
+  </header>
+
+  <section aria-labelledby="today-h">
+    <h2 id="today-h">Today, hour by hour</h2>
+    <div class="daybar" id="daybar" role="img" aria-label="24-hour daylight bar">
+      <div class="span" id="dayspan"></div>
+      <div class="now" id="nowmark"></div>
+    </div>
+    <div class="ticks" aria-hidden="true"><span>12a</span><span>6a</span><span>noon</span><span>6p</span><span>12a</span></div>
+    <div class="times">
+      <div><span>Sunrise</span><b id="t-rise">–</b></div>
+      <div><span>Sunset</span><b id="t-set">–</b></div>
+      <div><span>Daylight</span><b id="t-len">–</b></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="year-h">
+    <h2 id="year-h">Daylight across <span id="year-label"></span></h2>
+    <div class="chart-wrap">
+      <svg class="chart" id="chart" viewBox="0 0 800 300" tabindex="0" role="img" aria-label="Hours of daylight for each day of the year. Use left and right arrow keys to read individual days."></svg>
+    </div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="gain-h">
+    <h2 id="gain-h">After the solstice, the light comes back</h2>
+    <ul class="gains" id="gains"></ul>
+  </section>
+
+  <footer>Computed in your browser with the NOAA general solar position equations. Times in Pacific time.</footer>
+</main>
+
+<script id="sun-core">
+// NOAA "General Solar Position Calculations" (fractional-year method).
+globalThis.SUN = (() => {
+  const RAD = Math.PI / 180;
+  const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const dayOfYear = (y, m, d) => Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 864e5) + 1;
+
+  // Equation of time (minutes) and declination (radians) at a UTC hour of a given day.
+  function solar(y, doy, hourUTC) {
+    const g = (2 * Math.PI / (isLeap(y) ? 366 : 365)) * (doy - 1 + (hourUTC - 12) / 24);
+    const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+      - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
+      - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g)
+      - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    return { eqtime, decl };
+  }
+
+  // Sunrise/sunset for a calendar date at lat (deg N) / lon (deg E, west negative).
+  // Returns UTC Date objects, or null fields with `polar` set when the sun never rises/sets.
+  function sunTimes(y, m, d, lat, lon) {
+    const doy = dayOfYear(y, m, d);
+    const midnight = Date.UTC(y, m - 1, d);
+    const event = (sign) => {
+      let t = 720 - 4 * lon; // first guess: solar noon, minutes from UTC midnight
+      for (let i = 0; i < 3; i++) {
+        const { eqtime, decl } = solar(y, doy, t / 60);
+        const c = Math.cos(90.833 * RAD) / (Math.cos(lat * RAD) * Math.cos(decl))
+          - Math.tan(lat * RAD) * Math.tan(decl);
+        if (c > 1) return { polar: 'night' };
+        if (c < -1) return { polar: 'day' };
+        const ha = Math.acos(c) / RAD;
+        t = 720 - 4 * (lon + sign * ha) - eqtime;
+      }
+      return { t };
+    };
+    const r = event(1), s = event(-1);
+    if (r.polar || s.polar) {
+      const polar = r.polar || s.polar;
+      return { sunrise: null, sunset: null, dayLength: polar === 'day' ? 1440 : 0, polar };
+    }
+    return {
+      sunrise: new Date(midnight + r.t * 60000),
+      sunset: new Date(midnight + s.t * 60000),
+      dayLength: s.t - r.t, // minutes
+      polar: null,
+    };
+  }
+
+  // Minutes after local midnight for an instant, in an IANA time zone.
+  const fmtCache = {};
+  function localParts(date, tz) {
+    const f = fmtCache[tz] || (fmtCache[tz] = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23',
+    }));
+    const p = {};
+    for (const { type, value } of f.formatToParts(date)) p[type] = +value;
+    return { y: p.year, m: p.month, d: p.day, minutes: p.hour * 60 + p.minute + p.second / 60 };
+  }
+
+  return { sunTimes, localParts, dayOfYear, isLeap };
+})();
+</script>
+
+<script>
+(() => {
+  const LAT = 47.6101, LON = -122.2015, TZ = 'America/Los_Angeles';
+  const { sunTimes, localParts, isLeap } = SUN;
+  const $ = (id) => document.getElementById(id);
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  const fmtDur = (min) => {
+    const m = Math.round(min), h = Math.floor(m / 60), r = m % 60;
+    return h + ' h ' + String(r).padStart(2, '0') + ' min';
+  };
+  const fmtClock = (min) => {
+    const m = Math.round(min) % 1440, h = Math.floor(m / 60), r = m % 60;
+    return ((h + 11) % 12 + 1) + ':' + String(r).padStart(2, '0') + (h < 12 ? ' am' : ' pm');
+  };
+  const fmtDate = (y, m, d) => MONTHS[m - 1] + ' ' + d + (y ? ', ' + y : '');
+  const dateFromDoy = (y, doy) => { const t = new Date(Date.UTC(y, 0, doy)); return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()]; };
+  const daysBetween = (a, b) => Math.round((Date.UTC(...b.map((v, i) => i === 1 ? v - 1 : v)) - Date.UTC(...a.map((v, i) => i === 1 ? v - 1 : v))) / 864e5);
+  const len = (y, m, d) => sunTimes(y, m, d, LAT, LON).dayLength;
+
+  function today() { const p = localParts(new Date(), TZ); return [p.y, p.m, p.d]; }
+
+  // ---- Headline ----
+  function renderHeadline(t) {
+    const [y, m, d] = t;
+    const solYear = (m === 12 && d > 21) ? y + 1 : y;
+    const days = daysBetween(t, [solYear, 12, 21]);
+    const todayLen = len(y, m, d), solLen = len(solYear, 12, 21);
+    const h = $('headline');
+    if (days === 0) {
+      h.innerHTML = 'Tonight is <strong>the longest night</strong> of the year.';
+    } else {
+      h.innerHTML = 'The winter solstice is <strong>' + days + ' day' + (days === 1 ? '' : 's') + '</strong> away.';
+    }
+    const diff = todayLen - solLen;
+    $('subline').textContent = 'Today Bellevue gets ' + fmtDur(todayLen) + ' of daylight' +
+      (days === 0 ? ' — the least all year.' :
+        (diff < 1 ? ', within a minute of the ' + fmtDur(solLen) + ' it will get on ' + fmtDate(solYear, 12, 21) + '.'
+          : ', ' + Math.round(diff) + ' min more than it will on ' + fmtDate(solYear, 12, 21) + ' (' + fmtDur(solLen) + ').'));
+    return solYear;
+  }
+
+  // ---- 24-hour bar ----
+  function renderBar(t) {
+    const st = sunTimes(t[0], t[1], t[2], LAT, LON);
+    if (!st.sunrise) return;
+    const rise = localParts(st.sunrise, TZ).minutes, set = localParts(st.sunset, TZ).minutes;
+    const pct = (min) => (min / 1440 * 100).toFixed(3) + '%';
+    $('dayspan').style.left = pct(rise);
+    $('dayspan').style.width = pct(set - rise);
+    $('t-rise').textContent = fmtClock(rise);
+    $('t-set').textContent = fmtClock(set);
+    $('t-len').textContent = fmtDur(st.dayLength);
+    $('daybar').setAttribute('aria-label', 'Daylight from ' + fmtClock(rise) + ' to ' + fmtClock(set) + ' Pacific time');
+  }
+  function renderNow() {
+    const now = localParts(new Date(), TZ).minutes;
+    $('nowmark').style.left = (now / 1440 * 100).toFixed(3) + '%';
+  }
+
+  // ---- Year chart ----
+  function renderChart(t) {
+    const year = t[0], n = isLeap(year) ? 366 : 365;
+    $('year-label').textContent = year;
+    const data = [];
+    for (let i = 1; i <= n; i++) {
+      const [y, m, d] = dateFromDoy(year, i);
+      const st = sunTimes(y, m, d, LAT, LON);
+      data.push({ y, m, d, len: st.dayLength,
+        rise: st.sunrise && localParts(st.sunrise, TZ).minutes,
+        set: st.sunset && localParts(st.sunset, TZ).minutes });
+    }
+    const W = 800, H = 300, L = 40, R = 12, T = 14, B = 30;
+    const yMin = 6 * 60, yMax = 18 * 60;
+    const x = (i) => L + (i / (n - 1)) * (W - L - R);
+    const yy = (v) => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+    const svg = $('chart');
+    svg.textContent = '';
+
+    const grid = el('g', { class: 'grid' }, svg);
+    for (let h = 6; h <= 18; h += 2) {
+      el('line', { x1: L, x2: W - R, y1: yy(h * 60), y2: yy(h * 60) }, grid);
+      el('text', { x: L - 8, y: yy(h * 60) + 4, 'text-anchor': 'end' }, grid).textContent = h + 'h';
+    }
+    const months = el('g', { class: 'months' }, svg);
+    data.forEach((p, i) => { if (p.d === 1) {
+      el('line', { x1: x(i), x2: x(i), y1: H - B, y2: H - B + 5, stroke: 'var(--line)' }, months);
+      el('text', { x: x(i) + 3, y: H - 10 }, months).textContent = MONTHS[p.m - 1];
+    } });
+
+    const pts = data.map((p, i) => x(i).toFixed(2) + ',' + yy(p.len).toFixed(2));
+    el('path', { class: 'area', d: 'M' + x(0) + ',' + yy(yMin) + ' L' + pts.join(' L') + ' L' + x(n - 1) + ',' + yy(yMin) + 'Z' }, svg);
+    el('path', { class: 'curve', d: 'M' + pts.join(' L') }, svg);
+
+    const ti = data.findIndex((p) => p.m === t[1] && p.d === t[2]);
+    el('line', { class: 'today-line', x1: x(ti), x2: x(ti), y1: T, y2: H - B }, svg);
+    el('circle', { class: 'today-dot', cx: x(ti), cy: yy(data[ti].len), r: 5 }, svg);
+    el('text', { x: x(ti) - 6, y: T + 10, 'text-anchor': 'end', fill: 'var(--amber)', 'font-size': 11, 'font-family': 'system-ui, sans-serif' }, svg).textContent = 'today';
+
+    const hl = el('line', { class: 'hover-line', x1: 0, x2: 0, y1: T, y2: H - B, visibility: 'hidden' }, svg);
+    const hd = el('circle', { class: 'hover-dot', r: 4, visibility: 'hidden' }, svg);
+
+    const readout = $('readout');
+    const show = (i, isToday) => {
+      const p = data[i];
+      readout.innerHTML = '<b>' + fmtDate(p.y, p.m, p.d) + (isToday ? ' (today)' : '') + '</b> · ' + fmtDur(p.len) +
+        ' of daylight · sunrise ' + fmtClock(p.rise) + ', sunset ' + fmtClock(p.set);
+    };
+    let cur = ti;
+    const move = (i) => {
+      cur = Math.max(0, Math.min(n - 1, i));
+      hl.setAttribute('x1', x(cur)); hl.setAttribute('x2', x(cur));
+      hd.setAttribute('cx', x(cur)); hd.setAttribute('cy', yy(data[cur].len));
+      hl.setAttribute('visibility', 'visible'); hd.setAttribute('visibility', 'visible');
+      show(cur, cur === ti);
+    };
+    const reset = () => { hl.setAttribute('visibility', 'hidden'); hd.setAttribute('visibility', 'hidden'); cur = ti; show(ti, true); };
+    svg.onpointermove = (e) => {
+      const r = svg.getBoundingClientRect();
+      const sx = (e.clientX - r.left) / r.width * W;
+      move(Math.round((sx - L) / (W - L - R) * (n - 1)));
+    };
+    svg.onpointerleave = reset;
+    svg.onblur = reset;
+    svg.onkeydown = (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -7, PageDown: 7 }[e.key];
+      if (e.key === 'Home') { move(0); e.preventDefault(); }
+      else if (e.key === 'End') { move(n - 1); e.preventDefault(); }
+      else if (step) { move(cur + step); e.preventDefault(); }
+    };
+    reset();
+  }
+
+  // ---- Gains after the solstice ----
+  function renderGains(solYear) {
+    const base = len(solYear, 12, 21);
+    const marks = [
+      ['About 1 month', [solYear + 1, 1, 21]],
+      ['About 2 months', [solYear + 1, 2, 21]],
+      ['About 3 months', [solYear + 1, 3, 21]],
+      ['About 6 months', [solYear + 1, 6, 21]],
+    ];
+    $('gains').innerHTML = marks.map(([label, [y, m, d]]) => {
+      const gain = len(y, m, d) - base;
+      return '<li><span class="when"><b>' + label + '</b> · ' + fmtDate(y, m, d) + '</span>' +
+        '<span class="gain">+' + fmtDur(gain) + '</span></li>';
+    }).join('') +
+      '<li><span class="when">Baseline: ' + fmtDate(solYear, 12, 21) + '</span><span>' + fmtDur(base) + '</span></li>';
+  }
+
+  let lastDay = '';
+  function tick() {
+    const t = today(), key = t.join('-');
+    if (key !== lastDay) {
+      lastDay = key;
+      const solYear = renderHeadline(t);
+      renderBar(t);
+      renderChart(t);
+      renderGains(solYear);
+    }
+    renderNow();
+  }
+  tick();
+  setInterval(tick, 30000);
+})();
+</script>
+</body>
+</html>
